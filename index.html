@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Terra Incognita — dessinez l'Europe de mémoire</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,900;1,9..144,400;1,9..144,900&family=Courier+Prime:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#efe6d0;
+    --paper-deep:#e6dabe;
+    --sea:#bfd0c6;
+    --ink:#2b251c;
+    --ink-soft:#5a5040;
+    --red-ink:#a8371f;
+    --green-ink:#3d6b4c;
+    --gold:#9c7c2e;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:'Courier Prime',monospace;
+    background:var(--paper);
+    color:var(--ink);
+    background-image:
+      radial-gradient(ellipse at 50% 40%, rgba(255,250,235,.55), transparent 70%),
+      radial-gradient(ellipse at 50% 110%, rgba(110,85,40,.18), transparent 60%);
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+  /* paper grain over everything */
+  body::after{
+    content:"";
+    position:fixed; inset:0; z-index:50; pointer-events:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+    opacity:.06; mix-blend-mode:multiply;
+  }
+
+  header{
+    display:flex; align-items:baseline; justify-content:space-between;
+    padding:20px 34px 10px;
+    border-bottom:1px solid rgba(43,37,28,.25);
+    margin:0 18px;
+  }
+  .brand{display:flex; align-items:baseline; gap:14px}
+  h1{
+    font-family:'Fraunces',serif; font-weight:900; font-size:clamp(22px,3vw,34px);
+    letter-spacing:.04em; text-transform:uppercase;
+  }
+  h1 em{font-style:italic; font-weight:400; color:var(--red-ink)}
+  .brand small{color:var(--ink-soft); font-size:12px; letter-spacing:.12em; text-transform:uppercase}
+  .hud{display:flex; gap:26px; font-size:13px; letter-spacing:.06em}
+  .hud b{font-size:18px; color:var(--red-ink)}
+  .hud span{display:block; color:var(--ink-soft); font-size:10px; text-transform:uppercase; letter-spacing:.18em}
+
+  main{
+    display:flex; gap:26px; align-items:flex-start;
+    padding:24px 34px 40px; max-width:1240px; margin:0 auto;
+  }
+
+  /* ============ MAP FRAME ============ */
+  .map-frame{
+    position:relative; flex:1; min-width:0;
+    border:1px solid var(--ink);
+    outline:1px solid var(--ink); outline-offset:5px;
+    background:var(--sea);
+    box-shadow:0 18px 50px -18px rgba(43,37,28,.55), inset 0 0 60px rgba(43,37,28,.18);
+  }
+  .map-frame::before{ /* corner ticks */
+    content:"40°N · 12°O — CARTE N°7 — PROJECTION CONIQUE CONFORME";
+    position:absolute; top:-26px; left:0; font-size:9px; letter-spacing:.22em;
+    color:var(--ink-soft); text-transform:uppercase;
+  }
+  canvas{display:block; width:100%; height:auto}
+  #drawCanvas{position:absolute; inset:0; touch-action:none; cursor:crosshair}
+  #drawCanvas.locked{cursor:grab}
+
+  .compass{
+    position:absolute; right:14px; top:12px; width:54px; height:54px; opacity:.65;
+    pointer-events:none;
+  }
+  .scale-note{
+    position:absolute; left:12px; bottom:10px; font-size:9px; letter-spacing:.18em;
+    color:var(--ink-soft); text-transform:uppercase; pointer-events:none;
+  }
+
+  /* ============ SIDEBAR ============ */
+  aside{
+    width:300px; flex-shrink:0; display:flex; flex-direction:column; gap:18px;
+  }
+  .target-card{
+    border:1px solid var(--ink); padding:18px 18px 20px; position:relative;
+    background:linear-gradient(160deg, rgba(255,252,242,.6), rgba(220,205,165,.35));
+  }
+  .target-card::after{
+    content:""; position:absolute; inset:3px; border:1px dashed rgba(43,37,28,.4); pointer-events:none;
+  }
+  .target-card .kicker{
+    font-size:10px; letter-spacing:.26em; text-transform:uppercase; color:var(--ink-soft);
+  }
+  .target-card .country{
+    font-family:'Fraunces',serif; font-style:italic; font-weight:900;
+    font-size:clamp(28px,2.6vw,38px); line-height:1.05; margin-top:6px; color:var(--ink);
+  }
+  .target-card .hint{margin-top:10px; font-size:12px; color:var(--ink-soft); line-height:1.5}
+
+  .btns{display:flex; flex-direction:column; gap:10px}
+  button{
+    font-family:'Courier Prime',monospace; font-size:13px; font-weight:700;
+    letter-spacing:.14em; text-transform:uppercase;
+    padding:13px 16px; border:1px solid var(--ink); background:transparent; color:var(--ink);
+    cursor:pointer; transition:background .15s, color .15s, transform .1s;
+  }
+  button:hover:not(:disabled){background:var(--ink); color:var(--paper)}
+  button:active:not(:disabled){transform:translateY(1px)}
+  button:disabled{opacity:.35; cursor:default}
+  button.primary{background:var(--red-ink); border-color:var(--red-ink); color:var(--paper)}
+  button.primary:hover:not(:disabled){background:#8a2c18; border-color:#8a2c18; color:var(--paper)}
+  button.ghost{border-style:dashed; font-weight:400}
+
+  /* result stamp */
+  .result{
+    display:none; border:1px solid var(--ink); padding:18px; text-align:center; position:relative;
+    background:rgba(255,252,242,.55);
+  }
+  .result.show{display:block; animation:stampIn .45s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes stampIn{
+    0%{transform:scale(1.6) rotate(-9deg); opacity:0}
+    100%{transform:scale(1) rotate(-2deg); opacity:1}
+  }
+  .result{transform:rotate(-2deg)}
+  .result .pct{
+    font-family:'Fraunces',serif; font-weight:900; font-size:54px; line-height:1; color:var(--red-ink);
+  }
+  .result .pct sup{font-size:22px}
+  .result .grade{
+    font-family:'Fraunces',serif; font-style:italic; font-size:18px; margin-top:4px;
+  }
+  .result .detail{font-size:11px; color:var(--ink-soft); margin-top:8px; letter-spacing:.06em}
+
+  .layers{
+    display:flex; gap:20px; align-items:center;
+    font-size:11px; letter-spacing:.12em; text-transform:uppercase;
+    padding:10px 2px; border-top:1px solid rgba(43,37,28,.25); border-bottom:1px solid rgba(43,37,28,.25);
+  }
+  .layers .title{color:var(--ink-soft); letter-spacing:.26em; font-size:10px}
+  .layers label{display:flex; align-items:center; gap:7px; cursor:pointer; color:var(--ink-soft)}
+  .layers label:hover{color:var(--ink)}
+  .layers input{
+    appearance:none; -webkit-appearance:none; width:15px; height:15px; margin:0;
+    border:1px solid var(--ink); background:transparent; cursor:pointer; position:relative;
+  }
+  .layers input:checked{background:var(--ink)}
+  .layers input:checked::after{
+    content:"✓"; color:var(--paper); position:absolute; inset:0;
+    display:flex; align-items:center; justify-content:center; font-size:10px;
+  }
+
+  .log{font-size:12px; line-height:2; color:var(--ink-soft)}
+  .log .title{font-size:10px; letter-spacing:.26em; text-transform:uppercase; border-bottom:1px solid rgba(43,37,28,.3); padding-bottom:4px; margin-bottom:6px; color:var(--ink)}
+  .log .row{display:flex; justify-content:space-between}
+  .log .row b{color:var(--ink)}
+  .log .row .pts{color:var(--red-ink); font-weight:700}
+
+  /* ============ OVERLAYS ============ */
+  .overlay{
+    position:fixed; inset:0; z-index:40; display:flex; align-items:center; justify-content:center;
+    background:rgba(239,230,208,.93); backdrop-filter:blur(2px);
+    flex-direction:column; gap:8px; text-align:center; padding:30px;
+  }
+  .overlay.hidden{display:none}
+  .overlay .rule{width:80px; height:1px; background:var(--ink); margin:18px 0}
+  .overlay h2{
+    font-family:'Fraunces',serif; font-weight:900; text-transform:uppercase;
+    font-size:clamp(40px,7vw,84px); letter-spacing:.02em; line-height:.95;
+  }
+  .overlay h2 em{display:block; font-style:italic; font-weight:400; font-size:.42em; letter-spacing:.1em; color:var(--red-ink); margin-top:10px}
+  .overlay p{max-width:520px; font-size:14px; line-height:1.8; color:var(--ink-soft)}
+  .overlay .steps{display:flex; gap:30px; margin:26px 0; font-size:12px}
+  .overlay .steps div{max-width:150px}
+  .overlay .steps b{
+    display:block; font-family:'Fraunces',serif; font-style:italic; font-size:30px; color:var(--red-ink);
+  }
+  .overlay button{padding:16px 42px; font-size:14px}
+  .overlay .final{font-family:'Fraunces',serif; font-weight:900; font-size:90px; color:var(--red-ink); line-height:1}
+  #loadMsg{font-size:12px; letter-spacing:.2em; text-transform:uppercase; color:var(--ink-soft); margin-top:20px}
+
+  @media (max-width:900px){
+    main{flex-direction:column}
+    aside{width:100%}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>Terra <em>Incognita</em></h1>
+    <small>Atlas à main levée — Europe</small>
+  </div>
+  <div class="hud">
+    <div><span>Manche</span><b id="hudRound">–</b></div>
+    <div><span>Points</span><b id="hudScore">0</b></div>
+  </div>
+</header>
+
+<main>
+  <div class="map-frame">
+    <canvas id="mapCanvas"></canvas>
+    <canvas id="drawCanvas"></canvas>
+    <svg class="compass" viewBox="0 0 60 60">
+      <circle cx="30" cy="30" r="26" fill="none" stroke="#2b251c" stroke-width="1"/>
+      <path d="M30 6 L34 30 L30 54 L26 30 Z" fill="#2b251c"/>
+      <path d="M30 6 L34 30 L26 30 Z" fill="#a8371f"/>
+      <text x="30" y="4" font-size="8" text-anchor="middle" fill="#2b251c" font-family="serif">N</text>
+    </svg>
+    <div class="scale-note">Molette : zoom · clic droit : déplacer · double-clic : vue entière</div>
+  </div>
+
+  <aside>
+    <div class="target-card">
+      <div class="kicker">À tracer de mémoire</div>
+      <div class="country" id="targetName">…</div>
+      <div class="hint" id="hint">Dessinez le contour du pays, un trait par masse de terre. Seules les grandes îles comptent (Crète, Sicile…) — ignorez les îlots.</div>
+    </div>
+
+    <div class="btns">
+      <button class="primary" id="btnValidate" disabled>Valider le tracé</button>
+      <button id="btnUndo" disabled>Annuler le trait</button>
+      <button id="btnClear" disabled>Tout effacer</button>
+      <button class="ghost" id="btnSkip">Passer (0 pt)</button>
+    </div>
+
+    <div class="layers">
+      <span class="title">Calques</span>
+      <label><input type="checkbox" id="chkRelief" checked>Relief</label>
+      <label><input type="checkbox" id="chkRivers" checked>Fleuves</label>
+      <label><input type="checkbox" id="chkLakes" checked>Lacs</label>
+      <label><input type="checkbox" id="chkCapitals" checked>Capitales</label>
+    </div>
+
+    <div class="result" id="resultCard">
+      <div class="pct"><span id="resPct">0</span><sup>%</sup></div>
+      <div class="grade" id="resGrade">—</div>
+      <div class="detail" id="resDetail">recouvrement réel / dessiné</div>
+    </div>
+
+    <div class="log">
+      <div class="title">Carnet d'expédition</div>
+      <div id="logRows"></div>
+    </div>
+  </aside>
+</main>
+
+<!-- START -->
+<div class="overlay" id="startOverlay">
+  <h2>Terra Incognita<em>dessinez l'Europe de mémoire</em></h2>
+  <div class="rule"></div>
+  <div class="steps">
+    <div><b>1.</b>Un pays vous est donné, la carte est vierge.</div>
+    <div><b>2.</b>Tracez sa frontière à main levée. Un trait par masse de terre — les petits îlots ne comptent pas.</div>
+    <div><b>3.</b>Le score mesure l'aire commune entre votre tracé et la vraie frontière.</div>
+  </div>
+  <button class="primary" id="btnStart" disabled>Déplier la carte</button>
+  <div id="loadMsg">Chargement des relevés cartographiques…</div>
+</div>
+
+<!-- END -->
+<div class="overlay hidden" id="endOverlay">
+  <h2>Expédition<em>terminée</em></h2>
+  <div class="rule"></div>
+  <div class="final" id="finalScore">0</div>
+  <p id="finalGrade"></p>
+  <button class="primary" id="btnReplay" style="margin-top:20px">Repartir en expédition</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<script>
+"use strict";
+
+/* ================= CONFIG ================= */
+const W = 760, H = 820;                 // logical map size
+const ROUNDS = 8;                       // countries per game
+
+// id Natural Earth (ISO numeric, string) -> French name. Playable countries.
+const PLAYABLE = {
+  "250":"France","724":"Espagne","276":"Allemagne","380":"Italie","616":"Pologne",
+  "826":"Royaume-Uni","578":"Norvège","752":"Suède","246":"Finlande","804":"Ukraine",
+  "642":"Roumanie","620":"Portugal","300":"Grèce","372":"Irlande","352":"Islande",
+  "040":"Autriche","756":"Suisse","348":"Hongrie","100":"Bulgarie","112":"Biélorussie"
+};
+
+// All countries drawn in the blank landmass (Europe + context). Internal borders are merged away.
+const LAND_IDS = new Set([
+  "352","578","752","246","208","826","372","620","724","250","056","528","442",
+  "276","756","040","380","203","703","616","348","705","191","070","688","499",
+  "008","807","300","100","642","498","804","112","440","428","233","643","792",
+  "196","470","268","051","031","398","504","012","788","434","818","760","368",
+  "364","422","376","400","275","682"
+]);
+
+/* ================= STATE ================= */
+let projection, geoPathMap, landFeature, countries = {};
+let graticule10, graticule5, graticule2;
+let baseView = null;                     // {scale, translate} de la vue Europe entière
+let transitioning = false;               // zoom en cours : entrées et calques gelés
+let queue = [], roundIdx = 0, totalScore = 0;
+let completed = [];                      // {feature, name, pts}
+let state = "loading";                   // loading | drawing | result | end
+let strokes = [], strokePts = [], drawing = false;   // strokes = formes fermées validées, strokePts = trait en cours
+let reliefCanvas = null, reliefData = null, reliefView = null;   // ombrage du relief : rendu courant + données sources + vue du rendu
+let riversCanvas = null, riversData = null, riversView = null;   // fleuves : rendu courant + features filtrées + vue du rendu
+let capitalsCanvas = null, capitalsData = null, capitalsView = null;  // capitales : idem
+let lakesCanvas = null, lakesData = null, lakesView = null;           // lacs : idem
+let showRelief = true, showRivers = true, showCapitals = true, showLakes = true;
+let lastReveal = null;                   // {feature, scoreFeature} de la manche en cours, pour redessiner sans perdre la révélation
+let feedbackCanvas = null, feedbackView = null;   // zones juste/en trop/manqué après validation
+let pendingConquest = null;              // pays validé, ajouté aux conquis à la manche suivante
+
+/* ================= CANVAS SETUP ================= */
+const dpr = Math.min(window.devicePixelRatio || 1, 2);
+const mapCv = document.getElementById("mapCanvas");
+const drawCv = document.getElementById("drawCanvas");
+for (const cv of [mapCv, drawCv]) { cv.width = W * dpr; cv.height = H * dpr; }
+const mctx = mapCv.getContext("2d"); mctx.scale(dpr, dpr);
+const dctx = drawCv.getContext("2d"); dctx.scale(dpr, dpr);
+
+// offscreen masks for scoring (logical resolution, no dpr needed)
+const offA = document.createElement("canvas"); offA.width = W; offA.height = H;
+const offB = document.createElement("canvas"); offB.width = W; offB.height = H;
+
+/* ================= DATA ================= */
+const $ = id => document.getElementById(id);
+
+fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json")
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(world => {
+    const all = world.objects.countries;
+    const landGeoms = all.geometries.filter(g => LAND_IDS.has(String(g.id).padStart(3, "0")));
+    landFeature = topojson.merge(world, landGeoms);   // single landmass, no internal borders
+
+    for (const g of all.geometries) {
+      const id = String(g.id).padStart(3, "0");
+      if (PLAYABLE[id]) countries[id] = topojson.feature(world, g);
+    }
+
+    projection = d3.geoConicConformal()
+      .rotate([-12, 0]).parallels([42, 62]).clipAngle(75)
+      .fitSize([W, H], { type: "MultiPoint",
+        coordinates: [[-13, 34.5],[43, 34.5],[43, 71.5],[-13, 71.5],[15, 72],[15, 34]] })
+      .clipExtent([[0, 0], [W, H]]);
+
+    geoPathMap = d3.geoPath(projection, mctx);
+    graticule10 = d3.geoGraticule10();
+    graticule5 = d3.geoGraticule().step([5, 5])();
+    graticule2 = d3.geoGraticule().step([2, 2])();
+    baseView = { scale: projection.scale(), translate: projection.translate().slice() };
+
+    drawMap();
+    $("loadMsg").textContent = "Relevés chargés. Bonne route, cartographe.";
+    $("btnStart").disabled = false;
+    buildRelief().catch(() => {});   // le relief est un bonus : silencieux si hors-ligne
+    buildRivers().catch(() => {});   // idem pour les fleuves
+    buildCapitals().catch(() => {}); // et les capitales
+    buildLakes().catch(() => {});    // et les lacs
+  })
+  .catch(() => {
+    $("loadMsg").textContent = "⚠ Impossible de charger les données (connexion internet requise).";
+  });
+
+/* ================= MAP RENDERING ================= */
+// dessine un calque raster rendu à la vue `view`, recalé sur la vue courante :
+// la projection étant linéaire en échelle/translation, la transformation est exacte
+function drawLayer(canvas, view) {
+  if (!view) { mctx.drawImage(canvas, 0, 0, W, H); return; }
+  const v = currentView();
+  const r = v.scale / view.scale;
+  mctx.drawImage(canvas,
+    v.translate[0] - view.translate[0] * r,
+    v.translate[1] - view.translate[1] * r,
+    W * r, H * r);
+}
+
+function hatchPattern(color) {
+  const c = document.createElement("canvas"); c.width = c.height = 7;
+  const x = c.getContext("2d");
+  x.strokeStyle = color; x.lineWidth = 1; x.globalAlpha = .5;
+  x.beginPath(); x.moveTo(-2, 9); x.lineTo(9, -2); x.stroke();
+  return mctx.createPattern(c, "repeat");
+}
+let hatch;
+
+function drawMap(reveal) {
+  // sea
+  mctx.clearRect(0, 0, W, H);
+  const sea = mctx.createLinearGradient(0, 0, 0, H);
+  sea.addColorStop(0, "#c3d4ca"); sea.addColorStop(1, "#aec3b8");
+  mctx.fillStyle = sea; mctx.fillRect(0, 0, W, H);
+
+  // graticule, resserré quand on zoome
+  const k = baseView ? projection.scale() / baseView.scale : 1;
+  mctx.beginPath(); geoPathMap(k > 4 ? graticule2 : k > 2 ? graticule5 : graticule10);
+  mctx.strokeStyle = "rgba(43,37,28,.13)"; mctx.lineWidth = .6; mctx.stroke();
+
+  // landmass — blank, no internal borders
+  mctx.beginPath(); geoPathMap(landFeature);
+  mctx.fillStyle = "#efe6d0"; mctx.fill();
+  mctx.strokeStyle = "#4a4232"; mctx.lineWidth = 1.1; mctx.stroke();
+
+  // relief ombré, multiplié sur le papier et limité aux terres.
+  // Si la vue a bougé depuis le rendu du calque, le bitmap est simplement
+  // transformé (exact, juste moins net) en attendant le recalcul.
+  if (reliefCanvas && showRelief) {
+    mctx.save();
+    mctx.beginPath(); geoPathMap(landFeature); mctx.clip();
+    mctx.globalCompositeOperation = "multiply";
+    drawLayer(reliefCanvas, reliefView);
+    mctx.restore();
+  }
+
+  // lacs, sous les fleuves (les lignes des fleuves traversent les lacs)
+  if (lakesCanvas && showLakes) drawLayer(lakesCanvas, lakesView);
+
+  // fleuves
+  if (riversCanvas && showRivers) drawLayer(riversCanvas, riversView);
+
+  // capitales
+  if (capitalsCanvas && showCapitals) drawLayer(capitalsCanvas, capitalsView);
+
+  // soft inner shadow on the coast
+  mctx.save();
+  mctx.beginPath(); geoPathMap(landFeature); mctx.clip();
+  mctx.beginPath(); geoPathMap(landFeature);
+  mctx.strokeStyle = "rgba(43,37,28,.2)"; mctx.lineWidth = 5; mctx.stroke();
+  mctx.restore();
+
+  // countries already conquered
+  if (!hatch) hatch = hatchPattern("#3d6b4c");
+  for (const c of completed) {
+    mctx.beginPath(); geoPathMap(c.feature);
+    mctx.fillStyle = hatch; mctx.fill();
+    mctx.strokeStyle = "rgba(61,107,76,.9)"; mctx.lineWidth = 1.2; mctx.stroke();
+    const ct = geoPathMap.centroid(c.feature);
+    if (isFinite(ct[0])) {
+      mctx.font = "italic 11px Fraunces, serif"; mctx.fillStyle = "#2b251c";
+      mctx.textAlign = "center"; mctx.fillText(c.name, ct[0], ct[1]);
+    }
+  }
+
+  // reveal of the current target (alpha animated)
+  if (reveal) {
+    mctx.save(); mctx.globalAlpha = reveal.alpha;
+    // îlots hors-score : simple pointillé léger
+    mctx.beginPath(); geoPathMap(reveal.feature);
+    mctx.setLineDash([2, 3]);
+    mctx.strokeStyle = "rgba(61,107,76,.55)"; mctx.lineWidth = 1; mctx.stroke();
+    // zones juste / en trop / manqué, sinon simple remplissage
+    if (feedbackCanvas) drawLayer(feedbackCanvas, feedbackView);
+    else { mctx.beginPath(); geoPathMap(reveal.scoreFeature); mctx.fillStyle = "rgba(61,107,76,.16)"; mctx.fill(); }
+    // vraie frontière comptée dans le score
+    mctx.beginPath(); geoPathMap(reveal.scoreFeature);
+    mctx.setLineDash([7, 4]);
+    mctx.strokeStyle = "#3d6b4c"; mctx.lineWidth = 2.2; mctx.stroke();
+    mctx.restore();
+  }
+}
+
+// redessine la carte dans l'état courant (révélation comprise, figée à pleine opacité)
+function redraw() {
+  drawMap(lastReveal ? { feature: lastReveal.feature, scoreFeature: lastReveal.scoreFeature, alpha: 1 } : undefined);
+}
+
+function animateReveal(feature, scoreFeature) {
+  const t0 = performance.now();
+  (function tick(now) {
+    const a = Math.min((now - t0) / 700, 1);
+    drawMap({ feature, scoreFeature, alpha: a });
+    if (a < 1) requestAnimationFrame(tick);
+  })(t0);
+}
+
+/* ================= NAVIGATION LIBRE (molette + déplacement) ================= */
+function applyView(v) {
+  projection.clipExtent(null).scale(v.scale).translate(v.translate).clipExtent([[0, 0], [W, H]]);
+}
+function currentView() {
+  return { scale: projection.scale(), translate: projection.translate().slice() };
+}
+
+function transitionTo(target) {
+  const from = currentView();
+  transitioning = true;
+  const t0 = performance.now(), dur = 700;
+  (function tick(now) {
+    const u = Math.min((now - t0) / dur, 1), e = d3.easeCubicInOut(u);
+    applyView({
+      scale: from.scale * Math.pow(target.scale / from.scale, e),
+      translate: [from.translate[0] + (target.translate[0] - from.translate[0]) * e,
+                  from.translate[1] + (target.translate[1] - from.translate[1]) * e]
+    });
+    drawMap(); renderStrokes();
+    if (u < 1) { requestAnimationFrame(tick); return; }
+    applyView(target);
+    transitioning = false;
+    renderRelief(); renderRivers(); renderLakes(); renderCapitals();   // re-rend les calques pour la nouvelle vue
+    redraw(); renderStrokes();
+  })(t0);
+}
+
+// pendant un zoom/déplacement, les calques raster restent affichés (transformés) ;
+// la version nette est recalculée 150 ms après le dernier mouvement
+let layerTimer = null;
+function markLayersStale() {
+  clearTimeout(layerTimer);
+  layerTimer = setTimeout(() => {
+    renderRelief(); renderRivers(); renderLakes(); renderCapitals();
+    redraw();
+  }, 150);
+}
+
+/* ================= DRAWING ================= */
+function canvasPos(e) {
+  const r = drawCv.getBoundingClientRect();
+  return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height];
+}
+
+// Les tracés sont stockés en coordonnées géographiques (lon/lat) : ils restent
+// collés à la carte quand on zoome ou se déplace. Projection au rendu.
+function tracePath(ctx, pts, close) {
+  const p0 = projection(pts[0]);
+  ctx.moveTo(p0[0], p0[1]);
+  for (let i = 1; i < pts.length; i++) {
+    const p = projection(pts[i]);
+    if (p) ctx.lineTo(p[0], p[1]);
+  }
+  if (close) ctx.closePath();
+}
+
+function renderStrokes() {
+  dctx.clearRect(0, 0, W, H);
+  dctx.lineJoin = "round"; dctx.lineCap = "round";
+  dctx.strokeStyle = "#a8371f"; dctx.lineWidth = 2;
+  for (const pts of strokes) {                    // formes déjà fermées
+    dctx.beginPath(); tracePath(dctx, pts, true);
+    if (state !== "result") {                     // après validation : contour seul,
+      dctx.fillStyle = "rgba(168,55,31,.13)";     // le feedback colore les zones
+      dctx.fill();
+    }
+    dctx.stroke();
+  }
+  if (drawing && strokePts.length > 1) {          // trait en cours, encore ouvert
+    dctx.beginPath(); tracePath(dctx, strokePts, false);
+    dctx.stroke();
+  }
+}
+
+function syncDrawButtons() {
+  $("btnValidate").disabled = strokes.length === 0;
+  $("btnUndo").disabled = strokes.length === 0;
+  $("btnClear").disabled = strokes.length === 0;
+}
+
+/* --- dessin (clic gauche) et déplacement (clic droit / milieu, ou clic gauche après validation) --- */
+let panning = false, panFrom = null, panView = null, lastCv = null;
+
+drawCv.addEventListener("pointerdown", e => {
+  if (transitioning) return;
+  drawCv.setPointerCapture(e.pointerId);
+  if (e.button !== 0 || state !== "drawing") {           // déplacement de la carte
+    panning = true; panFrom = canvasPos(e); panView = currentView();
+    return;
+  }
+  drawing = true; lastCv = canvasPos(e);
+  strokePts = [projection.invert(lastCv)];
+  $("resultCard").classList.remove("show");
+});
+drawCv.addEventListener("pointermove", e => {
+  if (panning) {
+    const p = canvasPos(e);
+    applyView({ scale: panView.scale,
+                translate: [panView.translate[0] + p[0] - panFrom[0], panView.translate[1] + p[1] - panFrom[1]] });
+    markLayersStale(); redraw(); renderStrokes();
+    return;
+  }
+  if (!drawing) return;
+  const p = canvasPos(e);
+  if (Math.hypot(p[0] - lastCv[0], p[1] - lastCv[1]) > 1.5) {
+    lastCv = p;
+    strokePts.push(projection.invert(p));
+    renderStrokes();
+  }
+});
+drawCv.addEventListener("pointerup", () => {
+  if (panning) { panning = false; return; }
+  if (!drawing) return;
+  drawing = false;
+  if (strokePts.length >= 8) strokes.push(strokePts);   // un trait = une forme fermée de plus
+  strokePts = [];
+  renderStrokes();
+  syncDrawButtons();
+});
+drawCv.addEventListener("contextmenu", e => e.preventDefault());
+
+/* --- zoom à la molette, centré sur le curseur --- */
+drawCv.addEventListener("wheel", e => {
+  e.preventDefault();
+  if (transitioning || drawing || panning || !baseView) return;
+  const p = canvasPos(e), v = currentView();
+  const s = Math.min(baseView.scale * 10, Math.max(baseView.scale, v.scale * Math.pow(1.0018, -e.deltaY)));
+  const r = s / v.scale;
+  if (r === 1) return;
+  applyView({ scale: s, translate: [p[0] + (v.translate[0] - p[0]) * r, p[1] + (v.translate[1] - p[1]) * r] });
+  markLayersStale(); redraw(); renderStrokes();
+}, { passive: false });
+
+/* --- double-clic : retour à la vue d'ensemble --- */
+drawCv.addEventListener("dblclick", () => {
+  if (!transitioning && baseView) transitionTo(baseView);
+});
+
+/* ================= RELIEF (tuiles d'élévation AWS terrarium) =================
+   12 tuiles Mercator z4 couvrant l'Europe → grille d'altitudes → ombrage
+   (lumière du NO) + teinte d'altitude → reprojection pixel par pixel vers
+   notre conique conforme via projection.invert(). Précalculé une seule fois. */
+const TILE = 256, RZ = 4, RX0 = 7, RX1 = 9, RY0 = 3, RY1 = 6;
+
+function loadTile(url) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => res(img);
+    img.onerror = rej;
+    img.src = url;
+  });
+}
+
+async function buildRelief() {
+  const cols = RX1 - RX0 + 1, rows = RY1 - RY0 + 1;
+  const sw = cols * TILE, sh = rows * TILE;
+  const src = document.createElement("canvas"); src.width = sw; src.height = sh;
+  const sx = src.getContext("2d", { willReadFrequently: true });
+
+  const jobs = [];
+  for (let x = RX0; x <= RX1; x++)
+    for (let y = RY0; y <= RY1; y++)
+      jobs.push(loadTile(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${RZ}/${x}/${y}.png`)
+        .then(img => sx.drawImage(img, (x - RX0) * TILE, (y - RY0) * TILE)));
+  await Promise.all(jobs);
+
+  // décodage terrarium : alt = R*256 + G + B/256 - 32768
+  const data = sx.getImageData(0, 0, sw, sh).data;
+  const elev = new Float32Array(sw * sh);
+  for (let i = 0, p = 0; i < elev.length; i++, p += 4)
+    elev[i] = data[p] * 256 + data[p + 1] + data[p + 2] / 256 - 32768;
+
+  // ombrage + teinte d'altitude en encre brune, dans l'espace source
+  const shade = new Uint8ClampedArray(sw * sh * 4);
+  for (let y = 1; y < sh - 1; y++) {
+    for (let x = 1; x < sw - 1; x++) {
+      const i = y * sw + x, e = elev[i];
+      if (e <= 40) continue;                       // mer et plaines littorales : transparent
+      const dzdx = elev[i + 1] - elev[i - 1];
+      const dzdy = elev[i + sw] - elev[i - sw];
+      const lit = Math.max(-1, Math.min(1, (dzdx + dzdy) / 700));  // >0 : versant face au NO
+      const a = Math.min(1, e / 2600) * 0.20 + Math.max(0, -lit) * 0.38 - Math.max(0, lit) * 0.06;
+      if (a <= 0.02) continue;
+      const p = i * 4;
+      shade[p] = 107; shade[p + 1] = 87; shade[p + 2] = 56; shade[p + 3] = a * 255;
+    }
+  }
+
+  reliefData = { shade, sw, sh };
+  if (!transitioning) { renderRelief(); redraw(); }
+}
+
+// reprojette l'ombrage vers la vue courante — rappelé après chaque zoom
+function renderRelief() {
+  if (!reliefData) return;
+  const { shade, sw, sh } = reliefData;
+
+  // pour chaque pixel destination, inverse de la conique → Mercator
+  const out = new ImageData(W, H), od = out.data, n = 1 << RZ;
+  for (let py = 0; py < H; py++) {
+    for (let px = 0; px < W; px++) {
+      const ll = projection.invert([px + .5, py + .5]);
+      if (!ll || !isFinite(ll[0]) || !isFinite(ll[1])) continue;
+      const mx = ((ll[0] + 180) / 360 * n - RX0) * TILE;
+      const my = ((1 - Math.asinh(Math.tan(ll[1] * Math.PI / 180)) / Math.PI) / 2 * n - RY0) * TILE;
+      if (mx < 0 || my < 0 || mx >= sw || my >= sh) continue;
+      const si = ((my | 0) * sw + (mx | 0)) * 4, di = (py * W + px) * 4;
+      od[di] = shade[si]; od[di + 1] = shade[si + 1]; od[di + 2] = shade[si + 2]; od[di + 3] = shade[si + 3];
+    }
+  }
+
+  // flou pour gommer l'échantillonnage, accentué quand on zoome (source z4 grossie)
+  const k = baseView ? projection.scale() / baseView.scale : 1;
+  const raw = document.createElement("canvas"); raw.width = W; raw.height = H;
+  raw.getContext("2d").putImageData(out, 0, 0);
+  const rc = document.createElement("canvas"); rc.width = W; rc.height = H;
+  const rx = rc.getContext("2d");
+  rx.filter = `blur(${Math.min(3, 0.6 * k).toFixed(1)}px)`; rx.drawImage(raw, 0, 0);
+
+  reliefCanvas = rc;
+  reliefView = currentView();
+}
+
+/* ================= FLEUVES (Natural Earth 50m) ================= */
+async function buildRivers() {
+  const r = await fetch("https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@master/geojson/ne_50m_rivers_lake_centerlines.geojson");
+  if (!r.ok) throw new Error(r.status);
+  const fc = await r.json();
+
+  // ne garde que les cours d'eau visibles dans notre fenêtre Europe
+  const inView = f => {
+    const b = d3.geoBounds(f);
+    return b[1][0] > -15 && b[0][0] < 46 && b[1][1] > 33 && b[0][1] < 72.5;
+  };
+  const major = [], minor = [];
+  for (const f of fc.features) {
+    if (!inView(f)) continue;
+    ((f.properties.scalerank ?? 9) <= 6 ? major : minor).push(f);
+  }
+
+  riversData = {
+    major: { type: "FeatureCollection", features: major },
+    minor: { type: "FeatureCollection", features: minor }
+  };
+  if (!transitioning) { renderRivers(); redraw(); }
+}
+
+// re-rend les fleuves pour la vue courante — rappelé après chaque zoom
+function renderRivers() {
+  if (!riversData) return;
+  const rc = document.createElement("canvas");
+  rc.width = W * dpr; rc.height = H * dpr;
+  const rx = rc.getContext("2d");
+  rx.scale(dpr, dpr);
+  const p = d3.geoPath(projection, rx);
+
+  rx.save();
+  rx.beginPath(); p(landFeature); rx.clip();   // pas d'encre bleue dans la mer
+  rx.lineCap = "round"; rx.lineJoin = "round";
+  rx.beginPath(); p(riversData.minor);
+  rx.strokeStyle = "rgba(74,116,130,.35)"; rx.lineWidth = .55; rx.stroke();
+  rx.beginPath(); p(riversData.major);
+  rx.strokeStyle = "rgba(58,103,120,.6)"; rx.lineWidth = 1; rx.stroke();
+  rx.restore();
+
+  riversCanvas = rc;
+  riversView = currentView();
+}
+
+/* ================= LACS (Natural Earth 50m) ================= */
+async function buildLakes() {
+  const r = await fetch("https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@master/geojson/ne_50m_lakes.geojson");
+  if (!r.ok) throw new Error(r.status);
+  const fc = await r.json();
+  const inView = f => {
+    const b = d3.geoBounds(f);
+    return b[1][0] > -15 && b[0][0] < 46 && b[1][1] > 33 && b[0][1] < 72.5;
+  };
+  lakesData = { type: "FeatureCollection", features: fc.features.filter(inView) };
+  if (!transitioning) { renderLakes(); redraw(); }
+}
+
+function renderLakes() {
+  if (!lakesData) return;
+  const rc = document.createElement("canvas");
+  rc.width = W * dpr; rc.height = H * dpr;
+  const rx = rc.getContext("2d");
+  rx.scale(dpr, dpr);
+  const p = d3.geoPath(projection, rx);
+  rx.beginPath(); p(lakesData);
+  rx.fillStyle = "#b9cdc2"; rx.fill();                       // même eau que la mer
+  rx.strokeStyle = "rgba(74,66,50,.5)"; rx.lineWidth = .6; rx.stroke();
+  lakesCanvas = rc;
+  lakesView = currentView();
+}
+
+/* ================= CAPITALES (Natural Earth 110m) ================= */
+const CAP_FR = {
+  "London": "Londres", "Vienna": "Vienne", "Brussels": "Bruxelles", "København": "Copenhague",
+  "Athens": "Athènes", "Lisbon": "Lisbonne", "Warsaw": "Varsovie", "Moscow": "Moscou",
+  "Bucharest": "Bucarest", "Kyiv": "Kiev", "Nicosia": "Nicosie", "Valletta": "La Valette",
+  "Andorra": "Andorre", "Algiers": "Alger", "Damascus": "Damas", "Beirut": "Beyrouth",
+  "Tbilisi": "Tbilissi", "Yerevan": "Erevan", "Baghdad": "Bagdad", "Bern": "Berne",
+  "Vatican City": "Vatican", "Reykjavík": "Reykjavik", "Chișinău": "Chisinau"
+};
+
+async function buildCapitals() {
+  const r = await fetch("https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@master/geojson/ne_110m_populated_places_simple.geojson");
+  if (!r.ok) throw new Error(r.status);
+  const fc = await r.json();
+  capitalsData = fc.features
+    .filter(f => {
+      const c = f.geometry.coordinates;
+      return f.properties.featurecla === "Admin-0 capital" &&   // pas les sièges « alt » (La Haye…)
+             c[0] > -25 && c[0] < 46 && c[1] > 33 && c[1] < 72.5;
+    })
+    .map(f => ({
+      lonlat: f.geometry.coordinates,
+      name: CAP_FR[f.properties.name] || f.properties.name,
+      country: f.properties.adm0name,
+      pop: f.properties.pop_max || 0
+    }));
+  if (!transitioning) { renderCapitals(); redraw(); }
+}
+
+// re-rend les capitales pour la vue courante. Celle du pays à dessiner est
+// masquée pendant le tracé (indice trop évident), révélée à la validation.
+function renderCapitals() {
+  if (!capitalsData) return;
+  const k = baseView ? projection.scale() / baseView.scale : 1;
+  const hidden = (state === "drawing" && queue.length) ? countries[queue[roundIdx]].properties.name : null;
+
+  const rc = document.createElement("canvas");
+  rc.width = W * dpr; rc.height = H * dpr;
+  const rx = rc.getContext("2d");
+  rx.scale(dpr, dpr);
+  rx.font = "italic 10px Fraunces, serif";
+  rx.textBaseline = "middle";
+
+  for (const c of capitalsData) {
+    if (c.country === hidden) continue;
+    if (k < 2 && c.pop < 2e5) continue;          // micro-États : seulement une fois zoomé
+    const p = projection(c.lonlat);
+    if (!p || p[0] < 0 || p[0] > W || p[1] < 0 || p[1] > H) continue;
+    rx.beginPath(); rx.arc(p[0], p[1], 1.9, 0, 2 * Math.PI);
+    rx.fillStyle = "#2b251c"; rx.fill();
+    rx.strokeStyle = "rgba(239,230,208,.85)"; rx.lineWidth = 3;
+    rx.strokeText(c.name, p[0] + 5, p[1]);       // halo papier pour la lisibilité
+    rx.fillText(c.name, p[0] + 5, p[1]);
+  }
+
+  capitalsCanvas = rc;
+  capitalsView = currentView();
+}
+
+/* ================= SCORING (IoU par rasterisation) ================= */
+
+// Version « notable » du pays : on ne garde que les polygones situés dans la
+// fenêtre Europe ET pesant au moins 1,5 % de l'aire sphérique totale
+// (continent + grandes îles : Crète, Sicile, Corse…). Aires sphériques
+// (d3.geoArea) : le résultat ne dépend pas du zoom. La fenêtre écarte la
+// Guyane, le Svalbard, les Açores… du score comme du cadrage.
+const scoreCache = {};
+function scoreFeatureOf(id) {
+  if (scoreCache[id]) return scoreCache[id];
+  const f = countries[id];
+  let sf = f;
+  if (f.geometry.type === "MultiPolygon") {
+    const polys = f.geometry.coordinates.map(c => ({ type: "Polygon", coordinates: c }));
+    const inWindow = polys.map(p => {
+      const c = d3.geoCentroid(p);
+      return c[0] > -25 && c[0] < 46 && c[1] > 33 && c[1] < 72.5;
+    });
+    const areas = polys.map((p, i) => inWindow[i] ? d3.geoArea(p) : 0);
+    const threshold = d3.sum(areas) * 0.015;
+    const keep = f.geometry.coordinates.filter((c, i) => inWindow[i] && areas[i] >= threshold);
+    if (keep.length) sf = { type: "Feature", geometry: { type: "MultiPolygon", coordinates: keep } };
+  }
+  scoreCache[id] = sf;
+  return sf;
+}
+
+function computeIoU(feature, shapes) {
+  const a = offA.getContext("2d"), b = offB.getContext("2d");
+  a.clearRect(0, 0, W, H); b.clearRect(0, 0, W, H);
+
+  const p = d3.geoPath(projection, a);
+  a.beginPath(); p(feature); a.fillStyle = "#000"; a.fill();
+
+  if (shapes) {
+    b.fillStyle = "#000";
+    for (const pts of shapes) {                 // chaque forme remplie séparément → union des aires
+      if (pts.length < 3) continue;
+      b.beginPath(); tracePath(b, pts, true); b.fill();
+    }
+  }
+
+  const da = a.getImageData(0, 0, W, H).data, db = b.getImageData(0, 0, W, H).data;
+  let inter = 0, union = 0, drawnOnly = 0, realOnly = 0;
+  // image de feedback : vert plein = juste, rouge = en trop, hachures = manqué
+  const fb = new ImageData(W, H), fd = fb.data;
+  let x = 0, y = 0;
+  for (let p = 0, i = 3; i < da.length; i += 4, p++) {
+    const A = da[i] > 127, B = db[i] > 127;
+    if (A || B) {
+      union++;
+      const o = p * 4;
+      if (A && B)      { inter++;     fd[o] = 61;  fd[o+1] = 107; fd[o+2] = 76; fd[o+3] = 64; }
+      else if (B)      { drawnOnly++; fd[o] = 168; fd[o+1] = 55;  fd[o+2] = 31; fd[o+3] = 84; }
+      else             { realOnly++;  fd[o] = 45;  fd[o+1] = 80;  fd[o+2] = 58; fd[o+3] = ((x + y) % 7) < 2 ? 150 : 28; }
+    }
+    if (++x === W) { x = 0; y++; }
+  }
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  cv.getContext("2d").putImageData(fb, 0, 0);
+  return { iou: union ? inter / union : 0, feedback: cv,
+           parts: { inter, drawnOnly, realOnly, union } };
+}
+
+function grade(p) {
+  if (p >= 85) return "Maître cartographe";
+  if (p >= 70) return "Main très sûre";
+  if (p >= 50) return "Tracé honorable";
+  if (p >= 30) return "Souvenir vacillant";
+  if (p >= 10) return "Brume épaisse…";
+  return "Terra incognita";
+}
+
+/* ================= GAME FLOW ================= */
+function currentCountry() { const id = queue[roundIdx]; return { id, name: PLAYABLE[id], feature: countries[id] }; }
+
+function startGame() {
+  const ids = Object.keys(PLAYABLE).filter(id => countries[id]);
+  d3.shuffle(ids);
+  queue = ids.slice(0, ROUNDS);
+  roundIdx = 0; totalScore = 0; completed = []; pendingConquest = null;
+  $("hudScore").textContent = "0";
+  $("logRows").innerHTML = "";
+  $("startOverlay").classList.add("hidden");
+  $("endOverlay").classList.add("hidden");
+  nextRound();
+}
+
+function nextRound() {
+  state = "drawing"; strokes = []; strokePts = []; lastReveal = null;
+  feedbackCanvas = null; feedbackView = null;
+  dctx.clearRect(0, 0, W, H);
+  drawCv.classList.remove("locked");
+  const c = currentCountry();
+  renderCapitals();   // re-masque la capitale du nouveau pays cible
+  // retour à la vue d'ensemble : aucun indice de position, le zoom est libre à la molette
+  const v = currentView();
+  if (Math.abs(v.scale - baseView.scale) > .5 ||
+      Math.abs(v.translate[0] - baseView.translate[0]) > .5 ||
+      Math.abs(v.translate[1] - baseView.translate[1]) > .5) transitionTo(baseView);
+  else drawMap();
+  $("targetName").textContent = c.name;
+  $("hudRound").textContent = (roundIdx + 1) + "/" + queue.length;
+  $("hint").textContent = "Dessinez le contour du pays, un trait par masse de terre. Seules les grandes îles comptent (Crète, Sicile…) — ignorez les îlots.";
+  $("btnValidate").textContent = "Valider le tracé";
+  syncDrawButtons();
+  $("btnSkip").disabled = false;
+  $("resultCard").classList.remove("show");
+}
+
+function settle(shapes) {
+  const c = currentCountry();
+  state = "result";
+  drawCv.classList.add("locked");
+  const sf = scoreFeatureOf(c.id);
+  const res = computeIoU(sf, shapes);
+  const score = Math.round(res.iou * 100);
+  feedbackCanvas = res.feedback;
+  feedbackView = currentView();
+  totalScore += score;
+  // le pays ne rejoint les « conquis » (hachures + étiquette) qu'à la manche
+  // suivante, sinon son remplissage écraserait les zones de feedback
+  pendingConquest = { feature: c.feature, name: c.name, pts: score };
+  lastReveal = { feature: c.feature, scoreFeature: sf };
+  renderStrokes();    // re-rend le tracé sans son voile rouge, contour seul
+  renderCapitals();   // révèle la capitale du pays validé
+  animateReveal(c.feature, sf);
+
+  $("hudScore").textContent = totalScore;
+  $("resPct").textContent = score;
+  $("resGrade").textContent = grade(score);
+  const u = res.parts.union || 1;
+  $("resDetail").textContent =
+    `juste ${Math.round(res.parts.inter / u * 100)} % · en trop ${Math.round(res.parts.drawnOnly / u * 100)} % · manqué ${Math.round(res.parts.realOnly / u * 100)} %`;
+  $("resultCard").classList.add("show");
+  const row = document.createElement("div");
+  row.className = "row";
+  row.innerHTML = `<b>${c.name}</b><span class="pts">${score} pts</span>`;
+  $("logRows").appendChild(row);
+
+  $("btnValidate").textContent = roundIdx + 1 < queue.length ? "Pays suivant →" : "Voir le bilan";
+  $("btnValidate").disabled = false;
+  $("btnUndo").disabled = true;
+  $("btnClear").disabled = true;
+  $("btnSkip").disabled = true;
+  $("hint").textContent = "Vert plein : bien vu · rouge : dessiné en trop · hachures : manqué. Les îlots en pointillé ne comptaient pas.";
+}
+
+function advance() {
+  if (pendingConquest) { completed.push(pendingConquest); pendingConquest = null; }
+  roundIdx++;
+  if (roundIdx < queue.length) { nextRound(); return; }
+  state = "end";
+  $("finalScore").textContent = totalScore + " pts";
+  const avg = Math.round(totalScore / queue.length);
+  $("finalGrade").textContent = `Moyenne de ${avg}% de recouvrement — ${grade(avg).toLowerCase()}.`;
+  $("endOverlay").classList.remove("hidden");
+}
+
+$("btnValidate").addEventListener("click", () => {
+  if (transitioning) return;
+  if (state === "drawing" && strokes.length) settle(strokes);
+  else if (state === "result") advance();
+});
+$("btnUndo").addEventListener("click", () => {
+  if (state !== "drawing" || !strokes.length) return;
+  strokes.pop();
+  renderStrokes(); syncDrawButtons();
+});
+$("btnClear").addEventListener("click", () => {
+  if (state !== "drawing") return;
+  strokes = []; strokePts = [];
+  dctx.clearRect(0, 0, W, H);
+  syncDrawButtons();
+});
+$("btnSkip").addEventListener("click", () => { if (state === "drawing" && !transitioning) settle(null); });
+$("chkRelief").addEventListener("change", e => { showRelief = e.target.checked; redraw(); });
+$("chkRivers").addEventListener("change", e => { showRivers = e.target.checked; redraw(); });
+$("chkCapitals").addEventListener("change", e => { showCapitals = e.target.checked; redraw(); });
+$("chkLakes").addEventListener("change", e => { showLakes = e.target.checked; redraw(); });
+$("btnStart").addEventListener("click", startGame);
+$("btnReplay").addEventListener("click", startGame);
+</script>
+</body>
+</html>
